@@ -1,4 +1,9 @@
-@import url("sanitize.css");
+@import url("sanitize.css") layer(reset);
+@layer reset {
+  :where(dialog:modal) {
+    position: fixed;
+  }
+}
 
 .colorfont {color: #33CC00; font-style: normal;}
 .title {color: #33CC00; font-style: normal; font-weight: bold;}
