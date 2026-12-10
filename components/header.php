@@ -77,9 +77,7 @@
             </svg>
           </a>
         </li>
-      <?php else:
-        $redirect = $urlParam ? "&redirect=" . urlencode($urlParam) : "";
-        ?>
+      <?php else: ?>
         <li>
           <button class="popover-trigger" popovertarget="login">
             Log In

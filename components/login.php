@@ -1,3 +1,6 @@
+<?php
+  $redirect = $_GET ? "&redirect=" . urlencode(http_build_query($_GET)) : "";
+?>
 <h1 class="heading heading-h1">Log in</h1>
 
 <form class="form" action="actions/auth.php?alt=login<?php echo htmlspecialchars($redirect, ENT_QUOTES);?>" method="post">

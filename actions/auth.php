@@ -76,6 +76,11 @@
       }
     }
 
-    $redirect = isset($_GET['redirect']) ? "?url=" . urlencode($_GET["redirect"]) : "";
+    $redirect = "";
+    if (isset($_GET['redirect'])) {
+      // Rebuilt so it can only ever be a query string on index.php
+      parse_str($_GET['redirect'], $params);
+      $redirect = "?" . http_build_query($params);
+    }
     header("Location: {$url_root}/index.php{$redirect}");
 ?>
