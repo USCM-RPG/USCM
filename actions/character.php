@@ -8,7 +8,10 @@ require_once("../session.php");
 require_once "../functions.php";
 $characterController = new CharacterController();
 $db = getDatabaseConnection();
+$playerController = new PlayerController();
+$user = $playerController->getCurrentUser();
 
+if ($user->isAdmin() || $user->isGm()) {
 if ($_GET['action'] == "update_character") {
   /*
    * Updates a characters stats and skills
@@ -570,4 +573,5 @@ if ($_GET['action'] == "update_character") {
   $stmt->execute();
 
   header("location:{$url_root}/index.php?url=characters/list.php");
+}
 }

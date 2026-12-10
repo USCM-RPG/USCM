@@ -78,7 +78,7 @@
           </a>
         </li>
       <?php else:
-        $redirect = $urlParam ? "&redirect={$urlParam}" : "";
+        $redirect = $urlParam ? "&redirect=" . urlencode($urlParam) : "";
         ?>
         <li>
           <button class="popover-trigger" popovertarget="login">

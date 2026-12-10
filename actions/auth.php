@@ -32,6 +32,7 @@
       if (!is_null($row['howmany'] ) && $row['howmany'] == 1) {
         $userinfo = $row;
 
+        session_regenerate_id(true);
         $userlevel = 1;
         if ($userinfo['Admin']) {
           $userlevel = 3;
@@ -42,7 +43,6 @@
         $_SESSION['anvandarnamn'] = $_POST['anvandarnamn'];
         $_SESSION['inloggad'] = 1;
         $_SESSION['level'] = $userlevel;
-        $_SESSION['table_prefix'] = $_POST['rpg'];
         $_SESSION['user_id'] = $userinfo['id'];
         $_SESSION['platoon_id'] = $userinfo['platoon_id'];
         $db->exec("UPDATE Users SET lastlogintime = '{$userinfo['logintime']}' WHERE id = {$userinfo['id']}");
@@ -76,6 +76,6 @@
       }
     }
 
-    $redirect = isset($_GET['redirect']) ? "?url={$_GET["redirect"]}" : "";
+    $redirect = isset($_GET['redirect']) ? "?url=" . urlencode($_GET["redirect"]) : "";
     header("Location: {$url_root}/index.php{$redirect}");
 ?>

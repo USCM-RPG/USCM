@@ -25,7 +25,5 @@ if (!array_key_exists('inloggad', $_SESSION)) {
   $_SESSION['inloggad'] = -1;
 }
 
-if (!array_key_exists('table_prefix', $_SESSION)) {
-  $_SESSION['table_prefix']="uscm_";
-}
+$_SESSION['table_prefix'] = "uscm_";
 ?>
