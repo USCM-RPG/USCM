@@ -33,7 +33,8 @@ if ($_GET['what']=="create" && ($user->isAdmin() || $user->isGm())) {
   $player->setPlayerActive(1);
   $playerController->save($player);
 }
-elseif ($_GET['what']=="modify" && ($user->isAdmin() || $user->isGm() || $user->getId() == $_POST['id'])) {
+elseif ($_GET['what']=="modify" && ($user->isAdmin() || $user->getId() == $_POST['id']
+    || ($user->isGm() && !$playerController->getPlayer($_POST['id'])->isAdmin()))) {
   $player = $playerController->getPlayer($_POST['id']);
   if ($password) {
     $player->setPassword($password);
