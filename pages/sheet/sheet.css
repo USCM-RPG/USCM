@@ -58,12 +58,14 @@ td, th { padding: 0 6pt 0 0; text-align: left; vertical-align: top; }
 .skills td:nth-child(n+2), .skills th:nth-child(n+2) { width: 1%; }
 .skills .exp td { white-space: normal; }
 .skills .exp td { padding: 1pt 0 2pt 10pt; }
+.print { position: fixed; top: 10pt; right: 10pt; font: inherit; padding: 4pt 10pt; }
 @media print {
   html { background: none; }
   /* No fixed height: a box exactly as tall as the paper spills a blank page in Safari */
   .page { margin: 0; height: auto; overflow: visible; padding-bottom: 0; break-after: page; }
   .back { height: 280mm; }
   .page:last-of-type { break-after: auto; }
+  .print { display: none; }
 }
 .box.light { background: #e6e6e6; }
 .box.dark { background: #a0a0a0; }
