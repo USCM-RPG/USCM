@@ -359,31 +359,14 @@ function attribute2visible($attributearray) {
   return $attribarray;
 }
 
-function print_pdf_bonus($pdf, $bonusarray) {
-  $totalBonus = "";
-  if ($bonusarray['always'] != 0) {
-    if ($bonusarray['always'] > 0) {
-      $bonussign = "+";
-    } else {
-      $bonussign = "";
-    }
-    $totalBonus = $bonussign . $bonusarray['always'];
-    //pdf_show($pdf, $bonussign . $bonusarray['always'] . " ");
+// "+2 (+1) (-1)": always-bonus, then each situational bonus in parentheses
+function format_bonus($always, $sometimes = array()) {
+  $sign = function($n) { return ($n > 0 ? "+" : "") . $n; };
+  $text = $always != 0 ? $sign($always) : "";
+  foreach ( (array) $sometimes as $bonus ) {
+    $text .= " (" . $sign($bonus) . ")";
   }
-  if (is_array($bonusarray['sometimes'])) {
-    foreach ( $bonusarray['sometimes'] as $bonus ) {
-      if ($bonus > 0) {
-        $bonussign = "+";
-      } else {
-        $bonussign = "";
-      }
-      $totalBonus .= " (" . $bonussign . $bonus . ")";
-      //pdf_show($pdf, " (" . $bonussign . $bonus . ") ");
-    }
-  }
-  if ($totalBonus != "") {
-    pdf_show($pdf, $totalBonus);
-  }
+  return trim($text);
 }
 
 function print_text_without_br($text) {
