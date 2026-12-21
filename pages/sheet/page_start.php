@@ -6,6 +6,12 @@
 <link rel="stylesheet" href="sheet.css">
 </head>
 <body>
+<button class="print" onclick="window.print()" hidden>Print / Save as PDF</button>
+<script>
+  // Not in Safari (or other Apple WebKit browsers): there the button's print saves a blank PDF, while ⌘P works
+  if (navigator.vendor !== 'Apple Computer, Inc.') document.querySelector('.print').hidden = false;
+</script>
+
 <section class="page v<?php echo e($character->getVersion()); ?>">
   <div class="left">
     <img class="logo" src="../../assets/logo/uscm-blip-logo@512px.png" alt="USCM">
