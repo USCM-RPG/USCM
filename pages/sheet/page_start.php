@@ -6,7 +6,22 @@
 <link rel="stylesheet" href="sheet.css">
 </head>
 <body>
+<div class="controls">
 <button class="print" onclick="window.print()" hidden>Print / Save as PDF</button>
+<?php if ($backside) { ?>
+<form class="loadout-select">
+  <input type="hidden" name="character_id" value="<?php echo e($characterId); ?>">
+  <input type="hidden" name="backside" value="1">
+  <select name="loadout" onchange="this.form.submit()" aria-label="Loadout">
+    <option value="">No loadout</option>
+    <?php foreach ( $loadouts as $key => $l ) {
+      if (array_intersect(array('*', $character->getSpecialtyName()), $l['specialties'])) { ?>
+    <option value="<?php echo $key; ?>"<?php echo $key === $loadoutKey ? ' selected' : ''; ?>><?php echo e($l['name']); ?></option>
+    <?php } } ?>
+  </select>
+</form>
+<?php } ?>
+</div>
 <script>
   // Not in Safari (or other Apple WebKit browsers): there the button's print saves a blank PDF, while ⌘P works
   if (navigator.vendor !== 'Apple Computer, Inc.') document.querySelector('.print').hidden = false;
