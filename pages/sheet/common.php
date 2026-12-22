@@ -5,6 +5,9 @@ require_once("../../functions.php");
 
 $characterId = $_GET['character_id'];
 $backside = isset($_GET['backside']) && $_GET['backside'];
+$loadouts = require('loadouts.php');
+$loadoutKey = $_GET['loadout'] ?? '';
+$loadout = is_string($loadoutKey) ? ($loadouts[$loadoutKey] ?? null) : null;
 $characterController = new CharacterController();
 $character = $characterController->getCharacter($characterId);
 $user = new Player();

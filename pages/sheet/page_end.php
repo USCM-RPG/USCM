@@ -36,10 +36,15 @@
 
   <img src="../../assets/images/sheet/character.svg" alt="" style="left: 268px; top: 161px; width: 183px; height: 486px">
 
-  <?php foreach ( array('Combat Loadout' => 79, 'Backpack' => 410) as $title => $left ) { ?>
+  <?php if ($loadout) { ?><div class="loadout-name"><?php echo e($loadout['name']); ?></div><?php } ?>
+
+  <?php foreach ( array('Combat Loadout' => array(79, 'combat'), 'Backpack' => array(410, 'backpack')) as $title => list($left, $list) ) {
+    $items = $loadout ? $loadout[$list] : array(); ?>
   <table class="loadout" style="left: <?php echo $left; ?>px">
-    <tr><td colspan="2"><?php echo $title; ?></td></tr>
-    <?php for ($i = 0; $i < 13; $i++) { ?><tr><td></td><td></td></tr><?php } ?>
+    <tr><td><?php echo $title; ?></td><td><?php echo $items ? round(array_sum(array_column(array_filter($items), 1)), 2) : ''; ?></td></tr>
+    <?php for ($i = 0; $i < 13; $i++) { $item = $items[$i] ?? null; ?>
+    <tr><td><?php echo $item ? e($item[0]) : ''; ?></td><td><?php echo $item ? e($item[1]) : ''; ?></td></tr>
+    <?php } ?>
   </table>
   <?php } ?>
 </section>
