@@ -59,7 +59,7 @@ $health = $character->getHealthPoints();
 
   <div class="points">
     <table>
-      <tr><td>Health:</td><td><?php echo boxes($health, 'big'); ?><img class="healtheffects" src="../../assets/images/sheet/healtheffects.png" alt=""></td></tr>
+      <tr><td>Health:</td><td><?php echo boxes($health, 'big'); ?><img class="healtheffects" src="../../assets/images/sheet/healtheffects.svg" alt=""></td></tr>
       <tr><td>Leadership:</td><td><?php echo boxes($character->getLeadership()); ?></td></tr>
       <tr><td>Stunts:</td><td><?php echo e($character->getCoolPoints()); ?></td></tr>
       <tr><td>Stress:</td><td><?php echo boxes($character->getFearLimit()); ?></td></tr>
