@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="179" height="86" viewBox="0 0 179 86">
+  <g fill="none" stroke="#000">
+    <path d="M30 59.3A77 40 0 1 1 45 70.9L2.5 77.3Z"/>
+    <path d="M52.5 18.5h15.5v48h-15.5zM52.5 34.5h15.5M52.5 50.5h15.5M52.5 58.5h15.5"/>
+    <path stroke-width=".7" d="M52.5 34.5l15.5-16M52.5 34.5l15.5 16M52.5 50.5l15.5-16M52.5 50.5l15.5 16M52.5 66.5l15.5-16"/>
+  </g>
+  <g font-family="'Times New Roman', Times, 'Liberation Serif', serif" font-size="15">
+    <text x="71.5" y="30" textLength="24" lengthAdjust="spacingAndGlyphs">+1R</text>
+    <text x="71.5" y="48" textLength="71" lengthAdjust="spacingAndGlyphs">Uncon. Roll</text>
+    <text x="71.5" y="66" textLength="64" lengthAdjust="spacingAndGlyphs">Death Roll</text>
+  </g>
+</svg>
