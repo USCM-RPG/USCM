@@ -31,6 +31,9 @@ body {
 .armor td { width: 25%; }
 .loadout { top: 671px; width: 306px; }
 .loadout td:last-child { width: 76px; }
+.loadout td:last-child { text-align: right; }
+.loadout tr:first-child td { font-weight: bold; }
+.loadout-name { left: 0; width: 100%; top: 649px; text-align: center; }
 h2 { font-size: inherit; font-weight: bold; margin: 12pt 0 0; }
 table { border-collapse: collapse; }
 td, th { padding: 0 6pt 0 0; text-align: left; vertical-align: top; }
@@ -58,14 +61,16 @@ td, th { padding: 0 6pt 0 0; text-align: left; vertical-align: top; }
 .skills td:nth-child(n+2), .skills th:nth-child(n+2) { width: 1%; }
 .skills .exp td { white-space: normal; }
 .skills .exp td { padding: 1pt 0 2pt 10pt; }
-.print { position: fixed; top: 10pt; right: 10pt; font: inherit; padding: 4pt 10pt; }
+.controls { position: fixed; top: 10pt; right: 10pt; display: flex; flex-direction: column; align-items: flex-end; gap: 6pt; }
+.print { font: inherit; padding: 4pt 10pt; }
+.loadout-select select { font: inherit; padding: 4pt; }
 @media print {
   html { background: none; }
   /* No fixed height: a box exactly as tall as the paper spills a blank page in Safari */
   .page { margin: 0; height: auto; overflow: visible; padding-bottom: 0; break-after: page; }
   .back { height: 280mm; }
   .page:last-of-type { break-after: auto; }
-  .print { display: none; }
+  .controls { display: none; }
 }
 .box.light { background: #e6e6e6; }
 .box.dark { background: #a0a0a0; }
