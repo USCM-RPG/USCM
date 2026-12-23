@@ -1,0 +1,76 @@
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html { background: #888; }
+body {
+  margin: 0;
+  font: 10pt/12pt Helvetica, Arial, sans-serif;
+  color: #000;
+  print-color-adjust: exact;
+}
+.page {
+  width: 210mm;
+  height: 297mm;
+  margin: 10mm auto;
+  padding: 30pt 20pt 30pt 50pt;
+  background: #fff;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 160pt 160pt 1fr;
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas:
+    "left   middle skills"
+    "points points skills"
+    "bottom bottom skills";
+  column-gap: 10pt;
+}
+.back { display: block; padding: 0; position: relative; }
+.back > * { position: absolute; }
+.back table { border-collapse: collapse; }
+.back td { border: 1px solid #000; height: 26px; padding: 0 4px; vertical-align: middle; }
+.armor { width: 119px; }
+.armor td { width: 25%; }
+.loadout { top: 671px; width: 306px; }
+.loadout td:last-child { width: 76px; }
+.loadout td:last-child { text-align: right; }
+.loadout tr:first-child td { font-weight: bold; }
+.loadout-name { left: 0; width: 100%; top: 649px; text-align: center; }
+h2 { font-size: inherit; font-weight: bold; margin: 12pt 0 0; }
+table { border-collapse: collapse; }
+td, th { padding: 0 6pt 0 0; text-align: left; vertical-align: top; }
+.left { grid-area: left; }
+.middle { grid-area: middle; padding-top: 30pt; }
+.points { grid-area: points; display: flex; gap: 20pt; margin-top: 12pt; }
+.bottom { grid-area: bottom; display: grid; grid-template-columns: 110pt 110pt 1fr; gap: 10pt; }
+.skills { grid-area: skills; padding-top: 0; }
+.site { text-align: right; height: 18pt; }
+.logo { height: 102pt; display: block; }
+/* v2: same vertical positions as the old PDF (12pt h2 margin included) */
+.v2 .middle { padding-top: 151pt; }
+.v2 .certificates { min-height: 133pt; }
+.v2 .skills table { margin-top: 62pt; }
+.info th { font-weight: normal; width: 50pt; }
+.gap { height: 12pt; }
+.textbox { border: 1px solid #000; padding: 0 2pt; min-height: calc(var(--lines, 1) * 12pt + 2pt); }
+.box { display: inline-block; width: 8pt; height: 8pt; border: 1px solid #000; margin-right: -1px;
+       font-size: 7pt; line-height: 7pt; text-align: center; vertical-align: middle; }
+.box.big { width: 12pt; height: 12pt; }
+.healtheffects { height: 36pt; vertical-align: middle; margin-left: 6pt; }
+.skills table { width: 100%; }
+/* Names never wrap (a wrapped name pushes the list onto a 2nd page); Level/Bonus shrink to fit */
+.skills td, .skills th { white-space: nowrap; }
+.skills td:nth-child(n+2), .skills th:nth-child(n+2) { width: 1%; }
+.skills .exp td { white-space: normal; }
+.skills .exp td { padding: 1pt 0 2pt 10pt; }
+.controls { position: fixed; top: 10pt; right: 10pt; display: flex; flex-direction: column; align-items: flex-end; gap: 6pt; }
+.print { font: inherit; padding: 4pt 10pt; }
+.loadout-select select { font: inherit; padding: 4pt; }
+@media print {
+  html { background: none; }
+  /* No fixed height: a box exactly as tall as the paper spills a blank page in Safari */
+  .page { margin: 0; height: auto; overflow: visible; padding-bottom: 0; break-after: page; }
+  .back { height: 280mm; }
+  .page:last-of-type { break-after: auto; }
+  .controls { display: none; }
+}
+.box.light { background: #e6e6e6; }
+.box.dark { background: #a0a0a0; }
