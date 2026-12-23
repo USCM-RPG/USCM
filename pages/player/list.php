@@ -17,16 +17,24 @@ if (array_key_exists('player', $_GET)) {
 }
 if ($user->isAdmin() || $user->getId() == $playerId) {
 ?>
+        <?php
+        $playersByLetter = array();
+        foreach ($playerController->getAllPlayers() as $player) {
+          // The u flag keeps multibyte letters such as Å intact
+          preg_match('/^./u', trim($player->getNameWithNickname()), $match);
+          $playersByLetter[htmlspecialchars(strtoupper($match[0] ?? '?'))][] = $player;
+        }
+        ?>
+        <nav class="p-10" aria-label="Players by letter">
+          <?php foreach (array_keys($playersByLetter) as $letter) { ?>
+            <a href="#letter-<?php echo $letter; ?>"><?php echo $letter; ?></a>
+          <?php } ?>
+        </nav>
         <ul class="list">
         <?php
-         $players = $playerController->getAllPlayers();
-        $previousLetter = null;
-        foreach ($players as $player) {
-          $currentLetter = $player->getNameWithNickname()[0];
-          if ($previousLetter != $currentLetter) {
-            echo "<li>". $currentLetter ."</li>";
-          }
-          $previousLetter = $currentLetter; ?>
+        foreach ($playersByLetter as $letter => $players) { ?>
+          <li id="letter-<?php echo $letter; ?>"><?php echo $letter; ?></li>
+          <?php foreach ($players as $player) { ?>
                 <li>
                     <?php if ($user->isAdmin() || $user->getId() == $player->getId()) { ?>
                       <a href="index.php?url=player/edit.php&player=<?php echo $player->getId(); ?>"><?php
@@ -38,6 +46,7 @@ if ($user->isAdmin() || $user->getId() == $playerId) {
                     ?>
                 </li>
         <?php }
+        }
     ?>
     </ul>
 <?php
