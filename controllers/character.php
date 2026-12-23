@@ -586,6 +586,25 @@ WHERE e.character_id=:cid AND es.skillid=:sid";
     return $disadvantages;
   }
 
+  /**
+   * Get all psychotic disadvantages
+   * @return PsychoDisadvantage[]
+   */
+  function getPsychoDisadvantages() {
+    $sql = "SELECT id, name, value FROM psychodis_names ORDER BY name";
+    $stmt = $this->db->prepare($sql);
+    $stmt->execute();
+    $disadvantages = array();
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+      $disadvantage = new PsychoDisadvantage();
+      $disadvantage->setId($row['id']);
+      $disadvantage->setName($row['name']);
+      $disadvantage->setValue($row['value']);
+      $disadvantages[] = $disadvantage;
+    }
+    return $disadvantages;
+  }
+
   function getCharacterAllPsychoDisadvantages($characterId) {
     return $this->getCharacterPsychoDisadv($characterId);
   }
