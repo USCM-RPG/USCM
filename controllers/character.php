@@ -563,12 +563,13 @@ WHERE e.character_id=:cid AND es.skillid=:sid";
    * @return Disadvantage[]
    */
   private function getCharactersDisadvantages($characterId, $onlyvisible) {
+    $visible = $onlyvisible ? " AND dn.visible = 1" : "";
     $disadvarray = array ();
     $sql = "SELECT dn.id, disadvantage_name, value, description, visible, d.id as uid
             FROM uscm_disadvantage_names dn
             LEFT JOIN uscm_disadvantages d ON d.disadvantage_name_id=dn.id
             LEFT JOIN uscm_characters c ON c.id=d.character_id
-            WHERE d.character_id=:cid ORDER BY disadvantage_name";
+            WHERE d.character_id=:cid " . $visible . " ORDER BY disadvantage_name";
     $stmt = $this->db->prepare($sql);
     $stmt->bindValue(':cid', $characterId, PDO::PARAM_INT);
     $stmt->execute();

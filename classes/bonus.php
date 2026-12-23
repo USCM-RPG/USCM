@@ -22,7 +22,7 @@ class Bonus {
   }
 
   function combatLoad() {
-    return $this->pointAndLimitBonus('combatlod');
+    return $this->pointAndLimitBonus('combatload');
   }
 
   function psychoPoints() {
