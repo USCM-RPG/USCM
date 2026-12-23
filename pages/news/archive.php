@@ -2,6 +2,8 @@
 
 <?php
 $newsController = new NewsController();
+$playerController = new PlayerController();
+$user = $playerController->getCurrentUser();
 $listOfNews = $newsController->getNewsOlderThanAYear();
 foreach ($listOfNews as $news) {
 ?>
@@ -9,6 +11,9 @@ foreach ($listOfNews as $news) {
     <header>
       <h2 class="heading"><?php echo $news->getDate(); ?></h2>
       <?php echo $news->getWrittenBy(); ?>
+      <?php if ($user->isAdmin() || $user->isGm()) { ?>
+        <a href="index.php?url=news/news.php&edit=<?php echo $news->getId(); ?>#news-form">Edit</a>
+      <?php } ?>
     </header>
     <div>
       <?php echo $news->getText(); ?>
