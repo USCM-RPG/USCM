@@ -36,7 +36,6 @@
   $sql = "select DATE_FORMAT(mn.date, '%Y') as year, count(id) as missions from uscm_mission_names mn where id>3 group by year order by year asc";
   $dbReference = getDatabaseConnection();
   $stmt = $dbReference->query($sql);
-  $stmt->execute();
   $start=0;
   while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     ?>

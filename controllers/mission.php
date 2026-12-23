@@ -233,10 +233,10 @@ class MissionController {
     $first = TRUE;
     foreach ($characterIds as $characterId => $dummy) {
       if ($first) {
-        $sql = $sql . " AND (m.character_id='{$characterId}'";
+        $sql = $sql . " AND (m.character_id=" . (int) $characterId;
         $first = FALSE;
       } else {
-        $sql = $sql . " OR m.character_id='{$characterId}'";
+        $sql = $sql . " OR m.character_id=" . (int) $characterId;
       }
     }
     $sql = $sql . ") ORDER BY mn.medal_glory DESC";

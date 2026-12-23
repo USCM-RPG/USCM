@@ -115,7 +115,6 @@ You need to activate macros under Tools->Options->LibreOffice->Security. A good 
     $sql = "select forname, lastname, userid from GMs left join Users on GMs.userid = Users.id;";
     $dbReference = getDatabaseConnection();
     $stmt = $dbReference->query($sql);
-    $stmt->execute();
     $gms = array();
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
       $gms[] = '<a href="index.php?url=missions/list.php&gm='. $row['userid'] .'">'. $row['forname'] .' '. $row['lastname'] .'</a>';

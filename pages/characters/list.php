@@ -14,7 +14,8 @@ if (!array_key_exists('platoon', $_GET)) {
 	}
 }
 
-$where="AND c.platoon_id={$_GET['platoon']}";
+$where = "AND c.platoon_id = :platoon";
+$params = ['platoon' => $_GET['platoon']];
 
 $charactersql="SELECT rank_id,c.id as cid,c.forname,c.lastname,DATE_FORMAT(c.enlisted,'%Y-%m-%d') as enlisted,c.status,
               rank_short,specialty_name, p.forname as playerforname,p.lastname as playerlastname,p.nickname,
@@ -107,7 +108,7 @@ $npcsql="SELECT c.id as cid,c.forname,c.lastname,DATE_FORMAT(c.enlisted,'%Y-%m-%
   </thead>
   <tbody>
 <?php
-  $characterarray = $characterController->listCharacters($charactersql, "alive");
+  $characterarray = $characterController->listCharacters($charactersql, "alive", $params);
   foreach ($characterarray as $character) { ?>
   <tr><?php $overlib = false;
   if ($_SESSION['level']>=1  ) {
@@ -234,7 +235,7 @@ $npcsql="SELECT c.id as cid,c.forname,c.lastname,DATE_FORMAT(c.enlisted,'%Y-%m-%
   </thead>
   <tbody>
 <?php
-  $npcarray = $characterController->listCharacters($npcsql,"alive");
+  $npcarray = $characterController->listCharacters($npcsql, "alive", $params);
   $medals = "";
   $glory = 0;
   foreach ($npcarray as $npc) { ?>
