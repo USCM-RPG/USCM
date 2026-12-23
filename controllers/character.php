@@ -400,7 +400,7 @@ WHERE e.character_id=:cid AND es.skillid=:sid";
   }
 
     /**
-   * Get only expertise not linked to skill for character
+   * Get only expertise not linked to any skill the character has
    * @param Character $character
    * @return Expertise[]
    */
@@ -410,10 +410,13 @@ WHERE e.character_id=:cid AND es.skillid=:sid";
 		return $expertisearray;
 	}
 	$expertisesql = "SELECT en.id,expertise_name, expertise_group_id, value FROM expertise_names en
-              LEFT JOIN expertise_skill es on en.id=es.expertiseid
               JOIN expertises e ON e.expertise_id=en.id
               JOIN expertise_groups eg ON en.expertise_group_id=eg.id
-              WHERE e.character_id=:cid AND es.expertiseid IS NULL ORDER BY expertise_group_id, en.expertise_name";
+              WHERE e.character_id=:cid AND NOT EXISTS (
+                SELECT 1 FROM expertise_skill es
+                JOIN uscm_skills s ON s.skill_name_id=es.skillid
+                WHERE es.expertiseid=en.id AND s.character_id=e.character_id
+              ) ORDER BY expertise_group_id, en.expertise_name";
 	$db = getDatabaseConnection();
 	$stmt = $db->prepare($expertisesql);
     $stmt->bindValue(':cid', $character->getId(), PDO::PARAM_INT);
