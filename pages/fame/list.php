@@ -4,10 +4,11 @@ $characterController = new CharacterController();
 $admin=($_SESSION['level']>=3)?(TRUE):(FALSE);
 $gm=($_SESSION['level']==2)?(TRUE):(FALSE);
 //echo $_SESSION['level'];
+$where = "";
+$params = [];
 if (array_key_exists('platoon', $_GET)) {
-  $where="AND c.platoon_id={$_GET['platoon']}";
-} else {
-  $where = "";
+  $where = "AND c.platoon_id = :platoon";
+  $params = ['platoon' => $_GET['platoon']];
 }
 $deadcharactersql="SELECT c.id as cid,c.forname as cfor,c.lastname as clast,DATE_FORMAT(c.enlisted,'%Y-%m-%d') as enlisted,c.status,
               rank_short,rank_id,specialty_name, p.forname,p.lastname,c.userid,c.status_desc
@@ -103,7 +104,7 @@ $glorytopsql="SELECT c.id as cid,c.forname as cfor,c.lastname as clast,DATE_FORM
   <tbody>
 <?php
 // 	$characterres=mysql_query($glorytopsql);
-    $characterarray = $characterController->listCharacters($glorytopsql, "glory");
+    $characterarray = $characterController->listCharacters($glorytopsql, "glory", $params);
     $i = 0;
     foreach ($characterarray as $character) {
     $i++;
@@ -160,7 +161,7 @@ $glorytopsql="SELECT c.id as cid,c.forname as cfor,c.lastname as clast,DATE_FORM
   <tbody>
 <?php
 // 	$characterres=mysql_query($deadcharactersql);
-    $characterarray = $characterController->listCharacters($deadcharactersql, "dead");
+    $characterarray = $characterController->listCharacters($deadcharactersql, "dead", $params);
     foreach ($characterarray as $character) { ?>
   <tr>
     <td><?php echo $character['missions'];?></td>
@@ -229,7 +230,7 @@ $glorytopsql="SELECT c.id as cid,c.forname as cfor,c.lastname as clast,DATE_FORM
   <tbody>
 <?php
 //$characterres=mysql_query($retiredcharactersql);
-    $characterarray = $characterController->listCharacters($retiredcharactersql,"retired");
+    $characterarray = $characterController->listCharacters($retiredcharactersql, "retired", $params);
     foreach ($characterarray as $character) { ?>
   <tr>
     <td><?php echo $character['missions'];?></td>

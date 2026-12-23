@@ -827,10 +827,11 @@ order by enlisted desc";
     return $row ['missions'];
   }
 
-  function listCharacters($charactersql, $sortType) {
+  function listCharacters($charactersql, $sortType, $params = []) {
     // $sortType is either "alive", "dead", "retired" or "glory"
     $characters = array ();
-    $stmt = $this->db->query($charactersql);
+    $stmt = $this->db->prepare($charactersql);
+    $stmt->execute($params);
     while ( $character = $stmt->fetch(PDO::FETCH_ASSOC) ) {
       $characters [sizeof($characters)] = $character;
     }
@@ -864,7 +865,9 @@ order by enlisted desc";
 
   function servedWith($characterid) {
     $characters = array ();
-    $stmt = $this->db->query("select concat(oc.forname, ' ', oc.lastname) as name,count(om.id) as missions, oc.status from uscm_missions as m join uscm_characters as c on m.character_id=c.id join uscm_missions as om on m.mission_id=om.mission_id and m.id!=om.id join uscm_characters as oc on om.character_id=oc.id where m.character_id=$characterid group by oc.id order by missions desc, status asc");
+    $stmt = $this->db->prepare("select concat(oc.forname, ' ', oc.lastname) as name,count(om.id) as missions, oc.status from uscm_missions as m join uscm_characters as c on m.character_id=c.id join uscm_missions as om on m.mission_id=om.mission_id and m.id!=om.id join uscm_characters as oc on om.character_id=oc.id where m.character_id=:characterid group by oc.id order by missions desc, status asc");
+    $stmt->bindValue(':characterid', $characterid, PDO::PARAM_INT);
+    $stmt->execute();
 
     while ( $character = $stmt->fetch(PDO::FETCH_ASSOC) ) {
       $characters [sizeof($characters)] = $character;
