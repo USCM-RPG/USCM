@@ -26,6 +26,15 @@ Class NewsController {
     return $this->listOfNewsWithCondition($condition);
   }
 
+  /**
+   *
+   * @param int $id
+   * @return News|null
+   */
+  public function getNews($id) {
+    return $this->listOfNewsWithCondition("id = " . (int) $id)[0] ?? null;
+  }
+
   private function listOfNewsWithCondition($condition) {
     $sql = "SELECT id, date,written_by,text FROM uscm_news WHERE ". $condition . " ORDER BY date DESC, id DESC";
     $stmt = $this->db->prepare($sql);
@@ -43,12 +52,17 @@ Class NewsController {
   }
 
   /**
+   * Updates the news entry if it has an id, otherwise creates it
    *
    * @param News $news
    */
   public function save($news) {
-    $sql = "INSERT INTO uscm_news SET date=:date, written_by=:writtenBy, text=:text";
+    $fields = "date=:date, written_by=:writtenBy, text=:text";
+    $sql = $news->getId() ? "UPDATE uscm_news SET $fields WHERE id=:id" : "INSERT INTO uscm_news SET $fields";
     $stmt = $this->db->prepare($sql);
+    if ($news->getId()) {
+      $stmt->bindValue(':id', $news->getId(), PDO::PARAM_INT);
+    }
     $stmt->bindValue(':date', $news->getDate(), PDO::PARAM_STR);
     $stmt->bindValue(':writtenBy', $news->getWrittenBy(), PDO::PARAM_STR);
     $stmt->bindValue(':text', $news->getText(), PDO::PARAM_STR);
