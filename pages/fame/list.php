@@ -110,13 +110,6 @@ $glorytopsql="SELECT c.id as cid,c.forname as cfor,c.lastname as clast,DATE_FORM
     $i++;
     if ($i >= 7) { break; }
 
-	$medals = "";
-	$glory = 0;
-	$commendationsArray = $characterController->getCommendationsForCharacter($character['cid']);
-	foreach ($commendationsArray as $key => $value) {
-		if ($commendationsArray[$key]['medal_short'] != "") $medals = $medals . " " . $commendationsArray[$key]['medal_short'];
-		$glory = $glory + $commendationsArray[$key]['medal_glory'];
-	}
 	?>
   <tr>
     <td><?php echo $character['missions'];?></td>
@@ -127,8 +120,8 @@ $glorytopsql="SELECT c.id as cid,c.forname as cfor,c.lastname as clast,DATE_FORM
     <td><?php echo $character['specialty_name'];?></td>
     <td>
       <details class="details">
-        <summary><?php echo $glory;?></summary>
-        <?php echo $medals;?>
+        <summary><?php echo $character['glory'];?></summary>
+        <?php echo $character['medals'];?>
       </details>
     </td>
     <td>
@@ -162,6 +155,7 @@ $glorytopsql="SELECT c.id as cid,c.forname as cfor,c.lastname as clast,DATE_FORM
 <?php
 // 	$characterres=mysql_query($deadcharactersql);
     $characterarray = $characterController->listCharacters($deadcharactersql, "dead", $params);
+    $lastMissions = $characterController->lastMissionForCharacters(array_column($characterarray, 'cid'));
     foreach ($characterarray as $character) { ?>
   <tr>
     <td><?php echo $character['missions'];?></td>
@@ -181,7 +175,7 @@ $glorytopsql="SELECT c.id as cid,c.forname as cfor,c.lastname as clast,DATE_FORM
 <?php
 // $lastmissionsql="SELECT DATE_FORMAT(date,'%Y-%m-%d') as date,mission_name_short FROM uscm_mission_names LEFT JOIN uscm_missions as m on m.mission_id = uscm_mission_names.id WHERE character_id = '{$character['cid']}' ORDER BY date DESC LIMIT 1";
 //     $lastmission=mysql_fetch_array(mysql_query($lastmissionsql));
-    $lastMission = $characterController->lastMissionForCharacter($character['cid'])?>
+    $lastMission = $lastMissions[$character['cid']] ?? null?>
     <td>
       <span class="no-wrap">
         * <?php echo $character['enlisted'];?>
@@ -231,6 +225,7 @@ $glorytopsql="SELECT c.id as cid,c.forname as cfor,c.lastname as clast,DATE_FORM
 <?php
 //$characterres=mysql_query($retiredcharactersql);
     $characterarray = $characterController->listCharacters($retiredcharactersql, "retired", $params);
+    $lastMissions = $characterController->lastMissionForCharacters(array_column($characterarray, 'cid'));
     foreach ($characterarray as $character) { ?>
   <tr>
     <td><?php echo $character['missions'];?></td>
@@ -250,7 +245,7 @@ $glorytopsql="SELECT c.id as cid,c.forname as cfor,c.lastname as clast,DATE_FORM
 <?php
 // $lastmissionsql="SELECT DATE_FORMAT(date,'%Y-%m-%d') as date,mission_name_short FROM uscm_mission_names LEFT JOIN uscm_missions as m on m.mission_id = uscm_mission_names.id WHERE character_id = '{$character['cid']}' ORDER BY date DESC LIMIT 1";
 // 		$lastMission=mysql_fetch_array(mysql_query($lastmissionsql));
-    $lastMission = $characterController->lastMissionForCharacter($character['cid']) ?>
+    $lastMission = $lastMissions[$character['cid']] ?? null ?>
     <td>
       <span class="no-wrap">
         * <?php echo $character['enlisted'];?>

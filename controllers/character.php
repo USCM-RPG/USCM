@@ -837,9 +837,7 @@ order by enlisted desc";
       $characters [sizeof($characters)] = $character;
     }
 
-    foreach ( $characters as $key => $character ) {
-      $this->setMedalsAndGloryOnCharacter($characters, $key, $character);
-    }
+    $this->addMissionsAndMedals($characters);
     // Obtain a list of columns
     $missions = array ();
     $rank = array ();
@@ -876,40 +874,60 @@ order by enlisted desc";
     return $characters;
   }
 
-  private function setMedalsAndGloryOnCharacter(&$characters, $key, $character) {
-    $medals = "";
-    $glory = "";
-    $characterId = $character ['cid'];
-    $sql = 'SELECT count(m.id)+(SELECT extramissions FROM uscm_characters WHERE id=:cid) as missions FROM uscm_missions m
-          LEFT JOIN uscm_mission_names mn ON mn.id=m.mission_id
-                  WHERE character_id=:cid AND mn.date < NOW()';
-    $stmt = $this->db->prepare($sql);
-    $stmt->bindValue(':cid', $characterId, PDO::PARAM_INT);
-    $stmt->execute();
-    $missions = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    $characters [$key] ['missions'] = $missions [0] ['missions'];
-
-    $commendationssql = "SELECT medal_short,medal_glory FROM uscm_characters c
-                  LEFT JOIN uscm_missions as missions
-                    ON missions.character_id = c.id
-                  LEFT JOIN uscm_medal_names as mn
-                    ON mn.id = missions.medal_id
-                  WHERE character_id=:cid ORDER BY medal_glory DESC";
-    $stmt = $this->db->prepare($commendationssql);
-    $stmt->bindValue(':cid', $characterId, PDO::PARAM_INT);
-    $stmt->execute();
-    while ( $commendations = $stmt->fetch(PDO::FETCH_ASSOC) ) {
-      if ($commendations ['medal_short'] != "") {
-        $medals = $medals . " " . $commendations ['medal_short'];
-      }
-      $glory = (int)$glory + $commendations ['medal_glory'];
+  /**
+   * Adds missions, medals and glory to each character, using one query each for the whole list
+   */
+  private function addMissionsAndMedals(&$characters) {
+    if (!$characters) {
+      return;
     }
-    $characters [$key] ['medals'] = ($medals != "") ? ($medals) : ("-");
-    $characters [$key] ['glory'] = ($glory != "") ? ($glory) : ("0");
+    $ids = $this->idList(array_column($characters, 'cid'));
+
+    $missions = $this->db->query("SELECT c.id, c.extramissions + COUNT(mn.id) AS missions
+                  FROM uscm_characters c
+                  LEFT JOIN uscm_missions m ON m.character_id = c.id
+                  LEFT JOIN uscm_mission_names mn ON mn.id = m.mission_id AND mn.date < NOW()
+                  WHERE c.id IN ($ids)
+                  GROUP BY c.id, c.extramissions")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+    $medals = $this->db->query("SELECT m.character_id, mn.medal_short, mn.medal_glory
+                  FROM uscm_missions m
+                  JOIN uscm_medal_names mn ON mn.id = m.medal_id
+                  WHERE m.character_id IN ($ids)
+                  ORDER BY mn.medal_glory DESC, mn.medal_short")->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_ASSOC);
+
+    foreach ($characters as $key => $character) {
+      $awarded = $medals[$character['cid']] ?? [];
+      $names = array_filter(array_column($awarded, 'medal_short'));
+      $characters[$key]['missions'] = $missions[$character['cid']];
+      $characters[$key]['medals'] = $names ? " " . implode(" ", $names) : "-";
+      $characters[$key]['glory'] = array_sum(array_column($awarded, 'medal_glory'));
+    }
+  }
+
+  private function idList($ids) {
+    return implode(',', array_map('intval', $ids));
   }
 
   function traits($characterId) {
     return (new Character($characterId))->getTraits();
+  }
+
+  /**
+   * @param int[] $characterIds
+   * @return array Latest mission for each character, keyed by character id
+   */
+  function lastMissionForCharacters($characterIds) {
+    if (!$characterIds) {
+      return [];
+    }
+    $ids = $this->idList($characterIds);
+    // Oldest first, so the latest mission is the one kept for each character
+    return $this->db->query("SELECT m.character_id, DATE_FORMAT(mn.date,'%Y-%m-%d') AS date, mn.mission_name_short, m.mission_id
+                  FROM uscm_missions m
+                  JOIN uscm_mission_names mn ON mn.id = m.mission_id
+                  WHERE m.character_id IN ($ids)
+                  ORDER BY mn.date, mn.id")->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
   }
 
   function lastMissionForCharacter($characterId) {
