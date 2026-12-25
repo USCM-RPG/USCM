@@ -420,6 +420,28 @@ if ($_GET['action'] == "update_character") {
     $stmt->bindValue(':disadvantage_name_id', $disadv_id, PDO::PARAM_INT);
     $stmt->execute();
   }
+
+  //
+  // Psychotic disadvantages, only editable for v3+ characters
+  //
+  if ($version > 2) {
+    $old_psychodisadvs = array_map(fn($d) => $d->getId(), $character->getPsychoDisadvantagesAll());
+    $new_psychodisadvs = array_keys($_POST['psychodisadvs'] ?? array());
+
+    $stmt = $db->prepare("DELETE FROM psychodisadvantages WHERE character_id=:cid AND psychodis_id=:pid");
+    foreach (array_diff($old_psychodisadvs, $new_psychodisadvs) as $psychodis_id) {
+      $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
+      $stmt->bindValue(':pid', $psychodis_id, PDO::PARAM_INT);
+      $stmt->execute();
+    }
+    $stmt = $db->prepare("INSERT INTO psychodisadvantages SET character_id=:cid, psychodis_id=:pid");
+    foreach (array_diff($new_psychodisadvs, $old_psychodisadvs) as $psychodis_id) {
+      $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
+      $stmt->bindValue(':pid', $psychodis_id, PDO::PARAM_INT);
+      $stmt->execute();
+    }
+  }
+
   //
   // Certificates
   //

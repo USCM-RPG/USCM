@@ -315,6 +315,23 @@ if ($character->getVersion() > 2) {
             <?php } ?>
   </fieldset>
 
+<?php
+if ($character->getVersion() > 2) {
+  $characterPsychoDisadvantageIds = array_map(fn($d) => $d->getId(), $character->getPsychoDisadvantagesAll());
+?>
+  <fieldset class="form--inline grid grid--small grid--leftalign">
+    <legend>Psychotic Disadvantages</legend>
+            <?php
+            foreach ($characterController->getPsychoDisadvantages() as $disadvantage) {
+              $disadvantageId = $disadvantage->getId();
+                ?>
+              <label for="psychodisadvs_<?php echo $disadvantageId; ?>">
+                <input type="checkbox" id="psychodisadvs_<?php echo $disadvantageId; ?>" name="psychodisadvs[<?php echo $disadvantageId; ?>]" <?php echo (in_array($disadvantageId, $characterPsychoDisadvantageIds)) ? ("checked") : (""); ?>>
+                <?php echo $disadvantage->getName() . " (" . $disadvantage->getValue() . " PP)"; ?>
+              </label>
+            <?php } ?>
+  </fieldset>
+<?php } ?>
 
 <?php
 if ($character->getVersion() < 3) {
