@@ -62,18 +62,43 @@ class MissionController {
     }
   }
 
+  // Include former GMs linked from About and mission details.
+  public function getMissionGms() {
+    $sql = "SELECT id, TRIM(CONCAT_WS(' ', forname, lastname)) AS name
+            FROM Users WHERE id IN (SELECT userid FROM GMs UNION SELECT gm FROM uscm_mission_names)
+            ORDER BY forname, lastname";
+    return $this->db->query($sql)->fetchAll(PDO::FETCH_KEY_PAIR);
+  }
+
   /**
-   *
    * @return Mission[]
    */
-  function getMissions() {
+  function getMissions($tags = [], $terrain = [], $gms = []) {
     $missions = array();
     $sql = "SELECT mission_name_short,mission_name,mn.id as missionid,pn.name_short as platoonnameshort ".
         "FROM uscm_mission_names mn " .
-        "LEFT JOIN uscm_platoon_names pn ON pn.id=mn.platoon_id ORDER BY date DESC,mission_name_short DESC";
+        "LEFT JOIN uscm_platoon_names pn ON pn.id=mn.platoon_id";
+    $conditions = [];
+    $params = [];
+    foreach ($tags as $tag) {
+      $conditions[] = "EXISTS (SELECT 1 FROM uscm_mission_tags WHERE missionid=mn.id AND tagid=?)";
+      $params[] = $tag;
+    }
+    foreach ($terrain as $type) {
+      $conditions[] = "EXISTS (SELECT 1 FROM terrain_mission WHERE mission_id=mn.id AND expertise_id=?)";
+      $params[] = $type;
+    }
+    if ($gms) {
+      $conditions[] = "mn.gm IN (" . implode(',', array_fill(0, count($gms), '?')) . ")";
+      $params = array_merge($params, $gms);
+    }
+    if ($conditions) {
+      $sql .= " WHERE " . implode(" AND ", $conditions);
+    }
+    $sql .= " ORDER BY date DESC,mission_name_short DESC";
     $stmt = $this->db->prepare($sql);
     try {
-      $stmt->execute();
+      $stmt->execute($params);
       while ( $row = $stmt->fetch(PDO::FETCH_ASSOC) ) {
         $mission = new Mission();
         $mission->setId($row['missionid']);
