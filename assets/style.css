@@ -383,6 +383,39 @@ legend {
   background-color: #222;
 }
 
+.mission-filter {
+  margin-bottom: 20px;
+}
+
+.mission-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.mission-filter-group > span {
+  flex-basis: 100%;
+}
+
+.mission-filter-group > a {
+  border: 1px solid var(--uscm-color-green);
+  border-radius: 4px;
+  padding: 4px 10px;
+  color: var(--uscm-color-text);
+  text-decoration: none;
+}
+
+.mission-filter-group > a[aria-current] {
+  background-color: var(--uscm-color-green);
+  color: var(--uscm-color-background);
+  font-weight: bold;
+}
+
+.mission-filter-group > a:is(:hover, :focus-visible) {
+  outline: 2px solid var(--uscm-color-green-hover);
+}
+
 .details > summary {
   cursor: pointer;
 }

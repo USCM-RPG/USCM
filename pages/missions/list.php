@@ -8,37 +8,56 @@
 </h1>
 
 <?php
-$tagController = new TagController();
-$tags = $tagController->getAllTags();
+$missionController = new MissionController();
+$labels = ['tag' => 'Tags', 'terrain' => 'Terrain', 'gm' => 'GM'];
+$options = ['tag' => [], 'terrain' => [], 'gm' => $missionController->getMissionGms()];
+foreach ((new TagController())->getAllTags() as $tag) {
+  $options['tag'][$tag->getId()] = $tag->getName();
+}
+foreach ((new ExpertiseController())->getAllTerrain() as $type) {
+  $options['terrain'][$type->getId()] = $type->getName();
+}
+asort($options['terrain']);
+
+$selected = [];
+foreach ($options as $key => $items) {
+  // Existing links use a single ID. Filter links can supply several.
+  $ids = array_filter((array) ($_GET[$key] ?? []), 'is_string');
+  $selected[$key] = array_values(array_intersect(array_keys($items), $ids));
+}
+$missions = $missionController->getMissions($selected['tag'], $selected['terrain'], $selected['gm']);
 ?>
 
-<label for="select-tag" style="display: block; margin-bottom: 20px;">
-  Select tag
-  <select id="select-tag" onchange="window.location.href = this.value">
-    <option value="index.php?url=missions/list.php">All tags</option>
-    <?php foreach ($tags as $tag) { ?>
-      <option
-        <?php if (array_key_exists("tag", $_GET) && $_GET['tag'] == $tag->getId()) echo "selected"; ?>
-        value="index.php?url=missions/list.php&tag=<?php echo $tag->getId();?>"
-      >
-        <?php echo $tag->getName();?>
-      </option>
-    <?php } ?>
-  </select>
-</label>
+<details class="details mission-filter"<?php if (array_filter($selected) || isset($_GET['filter'])) echo ' open'; ?>>
+  <summary>Filter missions</summary>
+  <?php foreach ($labels as $key => $label) { ?>
+    <div class="mission-filter-group" role="group" aria-labelledby="filter-<?php echo $key; ?>">
+      <span id="filter-<?php echo $key; ?>">
+        <?php echo $label; ?>
+        <?php if ($selected[$key]) { ?>(<?php echo count($selected[$key]); ?> selected)<?php } ?>
+      </span>
+      <?php foreach ($options[$key] as $id => $name) {
+        $next = $selected;
+        $active = in_array($id, $selected[$key], true);
+        if ($active) {
+          $next[$key] = array_values(array_diff($selected[$key], [$id]));
+        } else {
+          $next[$key][] = $id;
+        }
+        $query = array_filter($next) ? http_build_query($next) : 'filter=1';
+        ?>
+        <a href="index.php?url=missions/list.php&amp;<?php echo htmlspecialchars($query); ?>"
+           <?php if ($active) echo 'aria-current="true"'; ?>><?php echo htmlspecialchars($name); ?></a>
+      <?php } ?>
+    </div>
+  <?php } ?>
+</details>
 
+<?php if (!$missions) { ?>
+  <p>No missions match the selected filters.</p>
+<?php } ?>
 <ul class="list">
-<?php
-$missionController = new MissionController();
-
-if (isset($_GET['tag'])) {
-  $missions = $tagController->getMissionsForTag($_GET['tag']);
-} else if (isset($_GET['gm'])) {
-  $missions = $missionController->getMissionsGmByUser($_GET['gm']);
-} else {
-  $missions = $missionController->getMissions();
-}
-foreach ($missions as $mission) { ?>
+<?php foreach ($missions as $mission) { ?>
   <li>
     <span class="tag tag-<?php echo strtolower($mission->getPlatoonShortName());?>"><?php echo $mission->getPlatoonShortName();?></span>
     <a
