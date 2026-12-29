@@ -342,7 +342,8 @@ class MissionController {
 	$expertisesql = "SELECT en.id,expertise_name, expertise_group_id, value FROM expertise_names en
               JOIN terrain_mission tm ON tm.expertise_id=en.id
               JOIN expertise_groups eg ON en.expertise_group_id=eg.id
-              WHERE tm.mission_id=:missionId AND eg.expertise_group_name='Terrain';";
+              WHERE tm.mission_id=:missionId AND eg.expertise_group_name='Terrain'
+              ORDER BY en.expertise_name ASC;";
 	$db = getDatabaseConnection();
 	$stmt = $db->prepare($expertisesql);
     $stmt->bindValue(':missionId', $mission->getId(), PDO::PARAM_INT);

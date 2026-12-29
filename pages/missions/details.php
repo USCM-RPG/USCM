@@ -7,8 +7,7 @@ $mission = $missionController->getMission($missionId);
 $tags = $missionController->getTagsForMission($missionId);
 $playerController = new PlayerController();
 $gmUser = $playerController->getPlayer($mission->getGmId());
-$expertiseController = new ExpertiseController();
-$terrain = $expertiseController->getMissionTerrain($missionId);
+$terrains = $missionController->getTerrain($mission);
 ?>
 
 <div class="mission">
@@ -79,9 +78,7 @@ $terrain = $expertiseController->getMissionTerrain($missionId);
     </div>
     <?php if ($admin or $gm) {?><a href="index.php?url=missions/edit.php&mission=<?php echo $mission->getId();?>&what=promotions" class="colorfont">Change</a><?php } ?>
   </dd>
-  <dt>
-    Tags
-  </dt>
+  <dt>Tags</dt>
   <dd>
     <div>
       <?php foreach ($tags as $tag) {
@@ -92,13 +89,17 @@ $terrain = $expertiseController->getMissionTerrain($missionId);
     <?php if ($admin or $gm) {?><a href="index.php?url=missions/edit.php&mission=<?php echo $mission->getId();?>&what=tag" class="colorfont">Change</a><?php } ?>
   </dd>
 
-  <!--stuff to show terrain in missions starts here-->
   <dt>Terrain</dt>
-<dd>
- <?php echo $terrain;?><br>
- <?php if ($admin or $gm) {?><a href="index.php?url=missions/edit.php&mission=<?php echo $mission->getId();?>&what=terrain" class="colorfont">Change</a><?php } ?>
+  <dd>
+    <div>
+      <?php foreach ($terrains as $index => $terrain) {
+        if ($index > 0) { echo ', '; }
+        echo '<a href="index.php?url=missions/list.php&amp;terrain=' . (int) $terrain->getId() . '">' . htmlspecialchars($terrain->getName(), ENT_QUOTES, 'UTF-8') . '</a>';
+      } ?>
+    </div>
+    <?php if (!empty($terrains)) { echo '<br>'; } ?>
+    <?php if ($admin or $gm) {?><a href="index.php?url=missions/edit.php&mission=<?php echo $mission->getId();?>&what=terrain" class="colorfont">Change</a><?php } ?>
   </dd>
-  <!--stuff to show terrain in missions ends here-->
 
 </dl>
 
