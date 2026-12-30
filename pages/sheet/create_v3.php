@@ -121,11 +121,6 @@ $health = $character->getHealthPoints();
       <?php foreach ( $skillgroups as $i => $group ) {
         if ($i > 0) { ?><tr class="gap"><td colspan="3"></td></tr><?php }
         foreach ( $group as $skill ) {
-        
-        // Only print skills with value 1 or higher
-          if ($skill['value'] < 1) {
-            continue;
-          }
           $skillexpertise = $characterController->getExpertiseOnSkill($character, $skill['id']); ?>
       <tr>
         <td><?php echo e($skill['name']); ?></td>
