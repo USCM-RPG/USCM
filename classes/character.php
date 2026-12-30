@@ -867,17 +867,6 @@ where c.id=:cid group by cn.id)";
     return $skillarray;
   }
 
-  public function getSkillsWithUid() {
-    $skillarray = array ();
-    $skillsql = "SELECT id as uid, skill_name_id, value
-          FROM uscm_skills
-          WHERE character_id=:cid";
-    $stmt = $this->db->prepare($skillsql);
-    $stmt->bindValue(':cid', $this->id, PDO::PARAM_INT);
-    $stmt->execute();
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
-  }
-
   public function getSkillsGrouped() {
     $skillarray = array ();
     $skillsql = "SELECT sn.id, sn.skill_name,s.value FROM uscm_skills s
@@ -910,17 +899,6 @@ where c.id=:cid group by cn.id)";
       $attribarray[$row['id']] = $row['value'];
     }
     return $attribarray;
-  }
-
-  public function getAttributesWithUid() {
-    $attribarray = array ();
-    $attribsql = "SELECT attribute_id as id,value, id as uid
-          FROM uscm_attributes
-          WHERE character_id=:cid ORDER BY attribute_id";
-    $stmt = $this->db->prepare($attribsql);
-    $stmt->bindValue(':cid', $this->id, PDO::PARAM_INT);
-    $stmt->execute();
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 
   public function getTraits() {

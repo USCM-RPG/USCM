@@ -1,5 +1,19 @@
 <?php
 Class CharacterController {
+  // Sheet key => table, id column. See classes/character_rules.php for the sheet format
+  private const SHEET_LEVELS = [
+    'attributes' => ['uscm_attributes', 'attribute_id'],
+    'skills' => ['uscm_skills', 'skill_name_id'],
+  ];
+  private const SHEET_ITEMS = [
+    'expertise' => ['expertises', 'expertise_id'],
+    'traits' => ['uscm_traits', 'trait_name_id'],
+    'advs' => ['uscm_advantages', 'advantage_name_id'],
+    'disadvs' => ['uscm_disadvantages', 'disadvantage_name_id'],
+    'psychodisadvs' => ['psychodisadvantages', 'psychodis_id'],
+    'certs' => ['uscm_certificates', 'certificate_name_id'],
+  ];
+
   private $db = NULL;
 
   function __construct() {
@@ -958,5 +972,132 @@ order by enlisted desc";
     $stmt->bindValue(':characterId', $characterId, PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->fetch();
+  }
+
+  /**
+   * @return array Everything that can be on a sheet, in the $catalog format of classes/character_rules.php
+   */
+  function getRuleCatalog() {
+    $queries = [
+      'attributes' => "SELECT id, attribute_name AS name, 0 AS cost, 3 AS version, NULL AS `group`, NULL AS subgroup
+                         FROM uscm_attribute_names ORDER BY id",
+      'skills' => "SELECT id, skill_name AS name, 0 AS cost, version, NULL AS `group`, NULL AS subgroup
+                     FROM uscm_skill_names ORDER BY skill_name",
+      'expertise' => "SELECT en.id, expertise_name AS name, value AS cost, 3 AS version, expertise_group_name AS `group`, subgroup
+                        FROM expertise_names en
+                        JOIN expertise_groups eg ON eg.id = en.expertise_group_id
+                        ORDER BY eg.id, expertise_name",
+      'traits' => "SELECT id, trait_name AS name, 0 AS cost, version, NULL AS `group`, NULL AS subgroup
+                     FROM uscm_trait_names ORDER BY trait_name",
+      'advs' => "SELECT id, advantage_name AS name, value AS cost, version, NULL AS `group`, NULL AS subgroup
+                   FROM uscm_advantage_names ORDER BY advantage_name",
+      'disadvs' => "SELECT id, disadvantage_name AS name, value AS cost, version, NULL AS `group`, NULL AS subgroup
+                      FROM uscm_disadvantage_names ORDER BY disadvantage_name",
+    ];
+    return array_map(fn($sql) => $this->db->query($sql)->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC), $queries);
+  }
+
+  /**
+   * @param Character $character
+   * @return array What the character has now, in the $sheet format of classes/character_rules.php
+   */
+  function getRuleSheet($character) {
+    $sheet = emptySheet();
+    $sheet['scrating'] = (int) $character->getShipClassRating();
+    foreach (self::SHEET_LEVELS as $key => [$table, $column]) {
+      $stmt = $this->db->prepare("SELECT $column, value FROM $table WHERE character_id=:cid");
+      $stmt->execute([':cid' => $character->getId()]);
+      $sheet[$key] = array_map('intval', $stmt->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
+    foreach (['expertise', 'traits', 'advs', 'disadvs'] as $key) {
+      $sheet[$key] = $this->ownedItems($character->getId(), $key);
+    }
+    return $sheet;
+  }
+
+  /**
+   * @param Character $character
+   * @return array What trait requirements need besides the sheet, in the $facts format of classes/character_rules.php
+   */
+  function getRuleFacts($character) {
+    // Officers outrank every enlisted rank
+    $stmt = $this->db->prepare("SELECT IF(rank_type='E', rank_value, 100 + rank_value) FROM uscm_rank_names WHERE id=:id");
+    $stmt->execute([':id' => $character->getRankId()]);
+    $rank = (int) $stmt->fetchColumn();
+
+    $stmt = $this->db->prepare("SELECT DISTINCT en.expertise_name
+                  FROM uscm_missions m
+                  JOIN uscm_mission_names mn ON mn.id = m.mission_id AND mn.date < NOW()
+                  JOIN terrain_mission tm ON tm.mission_id = m.mission_id
+                  JOIN expertise_names en ON en.id = tm.expertise_id
+                  WHERE m.character_id=:cid");
+    $stmt->execute([':cid' => $character->getId()]);
+    $terrain = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+    return [
+      'Rank' => $rank,
+      'PP' => (int) $character->getPsychoPoints(),
+      'Missions' => count($character->getMissionsShort()) + (int) $character->getExtraMissions(),
+      'Glory' => (int) $character->getGlory(),
+      'Encounters' => $character->getEncounterAlien() + $character->getEncounterGrey() + $character->getEncounterPredator()
+        + $character->getEncounterAI() + $character->getEncounterArachnid(),
+      'Purple Heart' => in_array('purpleheart', array_map(fn($medal) => ruleKey($medal->getName()), $character->getMedals()), true),
+      'terrain' => $terrain,
+      'psycho' => array_map(fn($d) => $d->getName(), array_values($character->getPsychoDisadvantagesAll())),
+    ];
+  }
+
+  /**
+   * Saves the parts of a sheet that are given. Levels that are left out are kept, items that are left out are removed.
+   * @param array $optionalSkills Skill id => "1" if the skill is removed at level 0
+   */
+  function saveSheet($characterId, $sheet, $optionalSkills = []) {
+    foreach (array_intersect_key(self::SHEET_LEVELS, $sheet) as $key => $table) {
+      $this->saveLevels($characterId, $table, $sheet[$key], $key === 'skills' ? $optionalSkills : []);
+    }
+    foreach (array_intersect_key(self::SHEET_ITEMS, $sheet) as $key => $table) {
+      $this->saveItems($characterId, $key, $sheet[$key]);
+    }
+  }
+
+  private function saveLevels($characterId, $levelTable, $levels, $optional) {
+    [$table, $column] = $levelTable;
+    $stmt = $this->db->prepare("SELECT $column FROM $table WHERE character_id=:cid");
+    $stmt->execute([':cid' => $characterId]);
+    $owned = array_flip($stmt->fetchAll(PDO::FETCH_COLUMN));
+
+    $delete = $this->db->prepare("DELETE FROM $table WHERE character_id=:cid AND $column=:id");
+    $update = $this->db->prepare("UPDATE $table SET value=:value WHERE character_id=:cid AND $column=:id");
+    $insert = $this->db->prepare("INSERT INTO $table SET value=:value, character_id=:cid, $column=:id");
+    foreach ($levels as $id => $value) {
+      if (isset($owned[$id]) && ($optional[$id] ?? '') == '1' && (int) $value <= 0) {
+        $delete->execute([':cid' => $characterId, ':id' => $id]);
+      } elseif (isset($owned[$id])) {
+        $update->execute([':cid' => $characterId, ':id' => $id, ':value' => (int) $value]);
+      } elseif ($value !== '') {
+        $insert->execute([':cid' => $characterId, ':id' => $id, ':value' => (int) $value]);
+      }
+    }
+  }
+
+  private function saveItems($characterId, $key, $ids) {
+    [$table, $column] = self::SHEET_ITEMS[$key];
+    $owned = $this->ownedItems($characterId, $key);
+    foreach ([
+      "DELETE FROM $table WHERE character_id=:cid AND $column=:id" => array_diff($owned, $ids),
+      "INSERT INTO $table SET character_id=:cid, $column=:id" => array_diff($ids, $owned),
+    ] as $sql => $changedIds) {
+      $stmt = $this->db->prepare($sql);
+      foreach ($changedIds as $id) {
+        $stmt->execute([':cid' => $characterId, ':id' => $id]);
+      }
+    }
+  }
+
+  private function ownedItems($characterId, $key) {
+    [$table, $column] = self::SHEET_ITEMS[$key];
+    $stmt = $this->db->prepare("SELECT DISTINCT $column FROM $table WHERE character_id=:cid");
+    $stmt->execute([':cid' => $characterId]);
+    return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
   }
 }

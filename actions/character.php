@@ -11,43 +11,102 @@ $db = getDatabaseConnection();
 $playerController = new PlayerController();
 $user = $playerController->getCurrentUser();
 
-if ($user->isAdmin() || $user->isGm()) {
-if ($_GET['action'] == "update_character") {
+/**
+ * Sends the player back to the form, which shows the errors and the posted values once
+ */
+function rejectForm($formId, $errors, $url) {
+  $_SESSION['character_form'] = ['id' => $formId, 'errors' => $errors, 'post' => $_POST];
+  header("location:{$GLOBALS['url_root']}/index.php?url={$url}");
+  exit;
+}
+
+/**
+ * Checked ids and levels from the form, without any rule checks. Only for admins and GMs.
+ */
+function postedSheet($version) {
+  $sheet = [
+    'attributes' => $_POST['attribute'] ?? [],
+    'skills' => $_POST['skills'] ?? $_POST['skill'] ?? [], // create_v2.php posts skill
+  ];
+  $items = ['expertise', 'traits', 'advs', 'disadvs', $version > 2 ? 'psychodisadvs' : 'certs'];
+  foreach ($items as $key) {
+    $sheet[$key] = array_keys($_POST[$key] ?? []);
+  }
+  return $sheet;
+}
+
+$action = $_GET['action'] ?? '';
+
+if ($action == "update_character") {
+  $character_id = $_POST['character'] ?? null;
+  $character = $characterController->getCharacter($character_id);
+  $mode = editMode($user, $character);
+} elseif ($action == "create_character") {
+  $mode = $user->isAdmin() || $user->isGm() ? 'full' : ($user->getId() > 0 ? 'player' : null);
+} else {
+  $mode = null;
+}
+
+if ($mode === null) {
+  http_response_code(403);
+  exit("You are not allowed to do this.");
+}
+
+if ($action == "update_character" && $mode === 'player') {
+  /*
+   * A player updates their own v3 character, within the rules
+   */
+  $catalog = $characterController->getRuleCatalog();
+  $old = $characterController->getRuleSheet($character);
+  $new = playerSheet($old, $_POST, $catalog);
+  $unusedXp = (int) $character->getUnusedXp();
+  $basics = postedBasics($_POST);
+  $specialtyIds = array_map(fn($specialty) => $specialty->getId(), $characterController->getSpecialties());
+  $errors = array_merge(
+    basicsErrors($basics, $specialtyIds, [
+      'forname' => $character->getGivenName(),
+      'lastname' => $character->getSurname(),
+      'age' => $character->getAge(),
+      'gender' => $character->getGender(),
+      'specialty' => $character->getSpecialtyId(),
+    ]),
+    validateEdit($old, $new, $unusedXp, $catalog, $characterController->getRuleFacts($character))
+  );
+  $formId = "edit:" . $character->getId();
+  $formUrl = "characters/edit.php&character_id=" . $character->getId();
+  if ($errors) {
+    rejectForm($formId, $errors, $formUrl);
+  }
+
+  // Take the XP first, so two simultaneous saves cannot spend it twice. MyISAM has no transactions.
+  $cost = spentXp($new, $catalog) - spentXp($old, $catalog);
+  if ($cost !== 0) {
+    $stmt = $db->prepare("UPDATE uscm_characters SET UnusedXP=:new WHERE id=:id AND COALESCE(UnusedXP, 0)=:old");
+    $stmt->execute([':new' => $unusedXp - $cost, ':id' => $character->getId(), ':old' => $unusedXp]);
+    if ($stmt->rowCount() !== 1) {
+      rejectForm($formId, ["The character was changed by someone else. Check the values and save again."], $formUrl);
+    }
+  }
+
+  $stmt = $db->prepare("UPDATE uscm_characters SET forname=:forname, lastname=:lastname, Age=:age, Gender=:gender,
+                          scrating=:scrating WHERE id=:id");
+  $stmt->execute([
+    ':forname' => $basics['forname'],
+    ':lastname' => $basics['lastname'],
+    ':age' => $basics['age'],
+    ':gender' => $basics['gender'],
+    ':scrating' => $new['scrating'],
+    ':id' => $character->getId(),
+  ]);
+  $stmt = $db->prepare("UPDATE uscm_specialty SET specialty_name_id=:specialty WHERE character_id=:id");
+  $stmt->execute([':specialty' => $basics['specialty'], ':id' => $character->getId()]);
+  $characterController->saveSheet($character->getId(), $new);
+} elseif ($action == "update_character") {
   /*
    * Updates a characters stats and skills
    *
    */
-  $remove_attributes = array ();
-  $add_attributes = array ();
-  $updated_attributes = array ();
-  $old_attributes = array ();
-  $remove_skills = array ();
-  $add_skills = array ();
-  $updated_skills = array ();
-  $old_skills = array ();
-  $remove_traits = array ();
-  $add_traits = array ();
-  $updated_traits = array ();
-  $old_traits = array ();
-  $remove_advs = array ();
-  $add_advs = array ();
-  $updated_advs = array ();
-  $old_advs = array ();
-  $remove_disadvs = array ();
-  $add_disadvs = array ();
-  $updated_disadvs = array ();
-  $old_disadvs = array ();
-  $remove_certificate = array ();
-  $add_certificate = array ();
-  $updated_certificate = array ();
-  $old_certificate = array ();
-  $remove_expertise = array ();
-  $add_expertise = array ();
-  $updated_expertise = array ();
-  $old_expertise = array ();
-  $character_id = $_POST['character'];
-  $character = $characterController->getCharacter($character_id);
-  $version=$character->getVersion();
+  $version = $character->getVersion();
 
   // updates character basic stats
   $player = $_POST['player'];
@@ -144,353 +203,49 @@ if ($_GET['action'] == "update_character") {
   $stmt->bindValue(':rank', $rank, PDO::PARAM_INT);
   $stmt->execute();
 
-  //
-  // Attributes
-  //
-  // Finds all attributes currently in database for character
-  $attributes = $character->getAttributesWithUid();
-  foreach ( $attributes as $attribute ) {
-    $old_attributes[$attribute['id']]['id'] = $attribute['uid'];
-    $old_attributes[$attribute['id']]['value'] = $attribute['value'];
-  }
-  // walks through $_POST[] and decides what to delete, update and insert in database
-  foreach ( $_POST['attribute'] as $attribute_id => $value ) {
-    if (array_key_exists($attribute_id, $old_attributes)) {
-      // an optional attribute has been revoked
-      if ($_POST['optional'][$attribute_id] == "1" && $value <= "0") {
-        $remove_attributes[$attribute_id] = $old_attributes[$attribute_id]['id'];
-      } else { // update the attribute (regardless if the value has changed)
-        $updated_attributes[$attribute_id]['id'] = $old_attributes[$attribute_id]['id'];
-        $updated_attributes[$attribute_id]['value'] = $value;
-      }
-      // remove the handled data from old_skills
-      unset($old_attributes[$attribute_id]);
-    } elseif ($value != NULL) { // ($value != "0" || $_POST['optional'][$attribute_id] == "0") &&
-                                // add the data, it's either an optional attribute that has been added, or a faulty value in an non-optional
-      $add_attributes[$attribute_id] = ($value != "0") ? ($value) : ("0");
-    }
-  }
-  // remove the attribute that weren't in the $_POST
-  foreach ( $old_attributes as $attribute_id => $id ) {
-    $remove_attributes[$attribute_id] = $attribute_id[id];
-    unset($old_attributes[$attribute_id]);
-  }
-
-  foreach ( $remove_attributes as $attribute_id => $id ) {
-    $sql = "DELETE FROM uscm_attributes WHERE character_id=:cid AND id=:id LIMIT 1";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':id', $id, PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  foreach ( $add_attributes as $attribute_id => $value ) {
-    $sql = "INSERT INTO uscm_attributes SET character_id=:cid,attribute_id=:attribute_id,value=:value";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':attribute_id', $attribute_id, PDO::PARAM_INT);
-    $stmt->bindValue(':value', $value, PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  foreach ( $updated_attributes as $attribute_id => $value ) {
-    $sql = "UPDATE uscm_attributes SET value=:value WHERE character_id=:cid AND attribute_id=:attribute_id LIMIT 1";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':attribute_id', $attribute_id, PDO::PARAM_INT);
-    $stmt->bindValue(':value', $value['value'], PDO::PARAM_INT);
-    $stmt->execute();
-  }
-
-  //
-  // Skills
-  //
-  // Finds all skills currently in database for character
-  $characterSkills = $character->getSkillsWithUid();
-  foreach ( $characterSkills as $skill ) {
-    $old_skills[$skill['skill_name_id']]['id'] = $skill['uid'];
-    $old_skills[$skill['skill_name_id']]['value'] = $skill['value'];
-  }
-  // walks through $_POST[] and decides what to delete, update and insert in database
-  foreach ( $_POST['skills'] as $skill_name_id => $value ) {
-    if (array_key_exists($skill_name_id, $old_skills)) {
-      // an optonal skill has been revoked
-      if ($_POST['optional'][$skill_name_id] == "1" && $value <= "0") {
-        $remove_skills[$skill_name_id] = $old_skills[$skill_name_id]['id'];
-      } else { // update the skill (regardless if the value has changed)
-        $updated_skills[$skill_name_id]['id'] = $old_skills[$skill_name_id]['id'];
-        $updated_skills[$skill_name_id]['value'] = $value;
-      }
-      // remove the handled data from old_skills
-      unset($old_skills[$skill_name_id]);
-    } elseif ($value != NULL) { // ($value != "0" || $_POST['optional'][$skill_name_id] == "0") &&
-                                // add the data, it's either an optional skill that has been added, or a faulty value in an non-optional
-      $add_skills[$skill_name_id] = ($value != "0") ? ($value) : ("0");
-    }
-  }
-
-  // remove the skills that weren't in the $_POST
-  foreach ( $old_skills as $skill_name_id => $id ) {
-    $remove_skills[$skill_name_id] = $skill_name_id['id'];
-    unset($old_skills[$skill_name_id]);
-  }
-
-  foreach ( $remove_skills as $skill_name_id => $id ) {
-    $sql = "DELETE FROM uscm_skills WHERE character_id=:cid AND id=:id LIMIT 1";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':id', $id, PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  foreach ( $add_skills as $skill_name_id => $value ) {
-    $sql = "INSERT INTO uscm_skills SET character_id=:cid, skill_name_id=:skill_name_id,value=:value";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':skill_name_id', $skill_name_id, PDO::PARAM_INT);
-    $stmt->bindValue(':value', $value, PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  foreach ( $updated_skills as $skill_name_id => $value ) {
-    $sql = "UPDATE uscm_skills SET value=:value WHERE character_id=:cid AND skill_name_id=:skill_name_id LIMIT 1";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':skill_name_id', $skill_name_id, PDO::PARAM_INT);
-    $stmt->bindValue(':value', $value['value'], PDO::PARAM_INT);
-    $stmt->execute();
-  }
-
-  // Expertise
-    $expertisecharacter = $character->getExpertise();
-  foreach ( $expertisecharacter as $expertise_name_id => $expertise ) {
-    $old_expertise[$expertise_name_id]['id'] = $expertise['uid'];
-  }
-  // walks through $_POST[] and decides what to delete, update and insert in database
-  foreach (($_POST['expertise'] ?? array()) as $expertise_id => $value ) {
-    if (array_key_exists($expertise_id, $old_expertise)) {
-      // update the expertise (regardless if the value has changed)
-      $updated_expertise[$expertise_id]['id'] = $old_expertise[$expertise_id]['id'];
-      // remove the handled data from old_expertise
-      unset($old_expertise[$expertise_id]);
-    } elseif ($value != NULL) { // ($value != "0" || $_POST['optional'][$attribute_id] == "0") &&
-                                // add the data
-      $add_expertise[$expertise_id] = 1;
-    }
-  }
-  // remove the expertise that weren't in the $_POST
-  foreach ( $old_expertise as $expertise_id => $id ) {
-    $remove_expertise[$expertise_id] = $id;
-    unset($old_expertise[$expertise_id]);
-  }
-
-  foreach ( $remove_expertise as $expertise_id => $id ) {
-    $sql = "DELETE FROM expertises WHERE character_id=:cid AND id=:id LIMIT 1";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':id', $id['id'], PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  foreach ( $add_expertise as $expertise_id => $value ) {
-    $sql = "INSERT INTO expertises SET character_id=:cid,expertise_id=:expertise_id";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':expertise_id', $expertise_id, PDO::PARAM_INT);
-    $stmt->execute();
-  }
-
-  //
-  // Traits
-  //
-  // Finds all traits currently in database for character
-  $traits = $character->getTraits();
-  foreach ( $traits as $trait_name_id => $trait ) {
-    $old_traits[$trait_name_id]['id'] = $trait['uid'];
-  }
-  // walks through $_POST[] and decides what to delete, update and insert in database
-  foreach (($_POST['traits'] ?? array()) as $trait_id => $value ) {
-    if (array_key_exists($trait_id, $old_traits)) {
-      // update the traits (regardless if the value has changed)
-      $updated_traits[$trait_id]['id'] = $old_traits[$trait_id]['id'];
-      // remove the handled data from old_traits
-      unset($old_traits[$trait_id]);
-    } elseif ($value != NULL) { // ($value != "0" || $_POST['optional'][$attribute_id] == "0") &&
-                                // add the data, it's either an optional traits that has been added, or a faulty value in an non-optional
-      $add_traits[$trait_id] = 1;
-    }
-  }
-  // remove the traits that weren't in the $_POST
-  foreach ( $old_traits as $trait_id => $id ) {
-    $remove_traits[$trait_id] = $id;
-    unset($old_traits[$trait_id]);
-  }
-
-  foreach ( $remove_traits as $trait_id => $id ) {
-    $sql = "DELETE FROM uscm_traits WHERE character_id=:cid AND id=:id LIMIT 1";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':id', $id['id'], PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  foreach ( $add_traits as $trait_id => $value ) {
-    $sql = "INSERT INTO uscm_traits SET character_id=:cid,trait_name_id=:trait_name_id";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':trait_name_id', $trait_id, PDO::PARAM_INT);
-    $stmt->execute();
-  }
-
-  //
-  // Advantages
-  //
-  // Finds all advantages currently in database for character
-  $characterAdvantages = $character->getAdvantagesAll();
-  foreach ( $characterAdvantages as $key => $advantage) { // $advantage_name_id => $adv ) {
-    $old_advs[$advantage->getId()]['id'] = $key;
-  }
-
-  // walks through $_POST[] and decides what to delete, update and insert in database
-  foreach (($_POST['advs'] ?? array()) as $adv_id => $value ) {
-    if (array_key_exists($adv_id, $old_advs)) {
-      // update the advantages (regardless if the value has changed)
-      $updated_advs[$adv_id]['id'] = $old_advs[$adv_id]['id'];
-      // remove the handled data from old_traits
-      unset($old_advs[$adv_id]);
-    } elseif ($value != NULL) { // ($value != "0" || $_POST['optional'][$attribute_id] == "0") &&
-                                // add the data, it's either an optional traits that has been added, or a faulty value in an non-optional
-      $add_advs[$adv_id] = 1;
-    }
-  }
-
-  // remove the advantages that weren't in the $_POST
-  foreach ( $old_advs as $adv_id => $id ) {
-    $remove_advs[$adv_id] = $id;
-    unset($old_advs[$adv_id]);
-  }
-
-  foreach ( $remove_advs as $adv_id => $id ) {
-    $sql = "DELETE FROM uscm_advantages WHERE character_id=:cid AND id=:id LIMIT 1";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':id', $id['id'], PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  foreach ( $add_advs as $adv_id => $value ) {
-    $sql = "INSERT INTO uscm_advantages SET character_id=:cid,advantage_name_id=:advantage_name_id";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':advantage_name_id', $adv_id, PDO::PARAM_INT);
-    $stmt->execute();
-  }
-
-  //
-  // Disdvantages
-  //
-  // Finds all disadvantages currently in database for character
-  $characterDisadvantages = $character->getDisadvantagesAll();
-  foreach ( $characterDisadvantages as $key => $disadvantage) {
-    $old_disadvs[$disadvantage->getId()]['id'] = $key;
-  }
-
-  // walks through $_POST[] and decides what to delete, update and insert in database
-  foreach (($_POST['disadvs'] ?? array()) as $disadv_id => $value ) {
-    if (array_key_exists($disadv_id, $old_disadvs)) {
-      // update the advantages (regardless if the value has changed)
-      $updated_disadvs[$disadv_id]['id'] = $old_disadvs[$disadv_id]['id'];
-      // remove the handled data from old_traits
-      unset($old_disadvs[$disadv_id]);
-    } elseif ($value != NULL) { // ($value != "0" || $_POST['optional'][$attribute_id] == "0") &&
-                                // add the data, it's either an optional traits that has been added, or a faulty value in an non-optional
-      $add_disadvs[$disadv_id] = 1;
-    }
-  }
-  // remove the advantages that weren't in the $_POST
-  foreach ( $old_disadvs as $disadv_id => $id ) {
-    $remove_disadvs[$disadv_id] = $id;
-    unset($old_disadvs[$disadv_id]);
-  }
-
-  foreach ( $remove_disadvs as $disadv_id => $id ) {
-    $sql = "DELETE FROM uscm_disadvantages WHERE character_id=:cid AND id=:id LIMIT 1";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':id', $id['id'], PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  foreach ( $add_disadvs as $disadv_id => $value ) {
-    $sql = "INSERT INTO uscm_disadvantages SET character_id=:cid,disadvantage_name_id=:disadvantage_name_id";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':disadvantage_name_id', $disadv_id, PDO::PARAM_INT);
-    $stmt->execute();
-  }
-
-  //
-  // Psychotic disadvantages, only editable for v3+ characters
-  //
-  if ($version > 2) {
-    $old_psychodisadvs = array_map(fn($d) => $d->getId(), $character->getPsychoDisadvantagesAll());
-    $new_psychodisadvs = array_keys($_POST['psychodisadvs'] ?? array());
-
-    $stmt = $db->prepare("DELETE FROM psychodisadvantages WHERE character_id=:cid AND psychodis_id=:pid");
-    foreach (array_diff($old_psychodisadvs, $new_psychodisadvs) as $psychodis_id) {
-      $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-      $stmt->bindValue(':pid', $psychodis_id, PDO::PARAM_INT);
-      $stmt->execute();
-    }
-    $stmt = $db->prepare("INSERT INTO psychodisadvantages SET character_id=:cid, psychodis_id=:pid");
-    foreach (array_diff($new_psychodisadvs, $old_psychodisadvs) as $psychodis_id) {
-      $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-      $stmt->bindValue(':pid', $psychodis_id, PDO::PARAM_INT);
-      $stmt->execute();
-    }
-  }
-
-  //
-  // Certificates
-  //
-  if ($version < 3) {
-  // Finds all certificates currently in database for character
-  $characterCertificates = $character->getCertsForCharacterWithoutReqCheck();
-  foreach ( $characterCertificates as $certificate_name_id => $certificate ) {
-    $old_certificate[$certificate_name_id]['id'] = $certificate['uid'];
-  }
-  // walks through $_POST[] and decides what to delete, update and insert in database
-  foreach (($_POST['certs'] ?? array()) as $certificate_id => $value ) {
-    if (array_key_exists($certificate_id, $old_certificate)) {
-      // update the certificates (regardless if the value has changed)
-      $updated_certificate[$certificate_id]['id'] = $old_certificate[$certificate_id]['id'];
-      // remove the handled data from old_traits
-      unset($old_certificate[$certificate_id]);
-    } elseif ($value != NULL) { // ($value != "0" || $_POST['optional'][$attribute_id] == "0") &&
-                                // add the data, it's either an optional traits that has been added, or a faulty value in an non-optional
-      $add_certificate[$certificate_id] = 1;
-    }
-  }
-  // remove the certificates that weren't in the $_POST
-  foreach ( $old_certificate as $certificate_id => $id ) {
-    $remove_certificate[$certificate_id] = $id;
-    unset($old_certificate[$certificate_id]);
-  }
-
-  foreach ( $remove_certificate as $certificate_id => $id ) {
-    $sql = "DELETE FROM uscm_certificates WHERE character_id=:cid AND id=:id LIMIT 1";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':id', $id['id'], PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  foreach ( $add_certificate as $certificate_id => $value ) {
-    $sql = "INSERT INTO uscm_certificates SET character_id=:cid,certificate_name_id=:certificate_name_id";
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':cid', $character_id, PDO::PARAM_INT);
-    $stmt->bindValue(':certificate_name_id', $certificate_id, PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  }
-  header("location:{$url_root}/index.php?url=characters/list.php");
-} elseif ($_GET['action'] == "create_character") {
+  $characterController->saveSheet($character_id, postedSheet($version), $_POST['optional'] ?? []);
+} else {
   /*
    * Creates a new character
    *
    */
-   $version =  $_POST['version'];
+  if ($mode === 'player') {
+    $catalog = $characterController->getRuleCatalog();
+    $sheet = playerSheet(emptySheet(), $_POST, $catalog);
+    $basics = postedBasics($_POST);
+    $specialtyIds = array_map(fn($specialty) => $specialty->getId(), $characterController->getSpecialties());
+    $errors = array_merge(basicsErrors($basics, $specialtyIds), validateCreate($sheet, $catalog));
+    if (!$user->getPlatoonId()) {
+      $errors[] = "You must belong to a platoon to create a character, ask an admin to add you to one";
+    }
+    $stmt = $db->prepare("SELECT id FROM uscm_rank_names WHERE rank_type='E' AND rank_value=:rank");
+    $stmt->execute([':rank' => startingRank($sheet, $catalog)]);
+    $rankId = $stmt->fetchColumn();
+    if (!$rankId) {
+      $errors[] = "The starting rank is missing in the database, contact an admin";
+    }
+    if ($errors) {
+      rejectForm("create", $errors, "characters/create_v3.php");
+    }
+    // Everything the player does not decide is set here, whatever was posted
+    $_POST = $basics + [
+      'version' => 3,
+      'enlisted' => date("Y-m-d"),
+      'player' => $user->getId(),
+      'platoon' => $user->getPlatoonId(),
+      'xp' => CREATE_XP - spentXp($sheet, $catalog),
+      'cp' => 0,
+      'fp' => 0,
+      'lp' => 0,
+      'pp' => 0,
+      'scrating' => $sheet['scrating'],
+      'rank' => $rankId,
+    ];
+  } else {
+    $sheet = postedSheet($_POST['version']);
+  }
+
+  $version =  $_POST['version'];
   if ($_POST['enlisted'] != "") {
     $enlisted = $_POST['enlisted'];
   } else {
@@ -508,12 +263,13 @@ if ($_GET['action'] == "update_character") {
   $fp = $_POST['fp'];
   $lp = $_POST['lp'];
   $pp = $_POST['pp'];
+  $scrating = $_POST['scrating'] ?? 0;
 
   $charactersql = "INSERT INTO {$_SESSION['table_prefix']}characters (`userid`, `platoon_id`, `forname`, `lastname`,
             `Enlisted`, `Age`, `Gender`, `UnusedXP`,	`CoolPoints`, `FearPoints`,
-            `LeadershipPoints`, `PsychoPoints`, `version`)
+            `LeadershipPoints`, `PsychoPoints`, `scrating`, `version`)
           VALUES(:playerid, :platoonid, :givenname, :lastname, :enlisted, :age, :gender, :xp,
-            :cp, :fp, :lp, :pp, :version)";
+            :cp, :fp, :lp, :pp, :scrating, :version)";
 
   $stmt = $db->prepare($charactersql);
   $stmt->bindValue(':playerid', $player, PDO::PARAM_INT);
@@ -528,58 +284,12 @@ if ($_GET['action'] == "update_character") {
   $stmt->bindValue(':fp', $fp, PDO::PARAM_INT);
   $stmt->bindValue(':lp', $lp, PDO::PARAM_INT);
   $stmt->bindValue(':pp', $pp, PDO::PARAM_INT);
+  $stmt->bindValue(':scrating', $scrating, PDO::PARAM_INT);
   $stmt->bindValue(':version', $version, PDO::PARAM_INT);
   $stmt->execute();
   $characterid = $db->lastInsertId();
 
-  $attributes = current($_POST['attribute']);
-  $attribute_id = key($_POST['attribute']);
-  if ($_POST['attribute'] != "") {
-    $attributesql = "INSERT INTO {$_SESSION['table_prefix']}attributes (character_id,value,attribute_id) VALUES (:cid,:value,:aid)";
-    $stmt = $db->prepare($attributesql);
-    $stmt->bindValue(':cid', $characterid, PDO::PARAM_INT);
-    $stmt->bindValue(':value', $attributes, PDO::PARAM_INT);
-    $stmt->bindValue(':aid', $attribute_id, PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  while ( $attributes = next($_POST['attribute']) ) {
-    $attribute_id = key($_POST['attribute']);
-    if ($_POST['attribute'] != "") {
-      $attributesql = "INSERT INTO {$_SESSION['table_prefix']}attributes (character_id,value,attribute_id) VALUES (:cid,:value,:aid)";
-      $stmt = $db->prepare($attributesql);
-      $stmt->bindValue(':cid', $characterid, PDO::PARAM_INT);
-      $stmt->bindValue(':value', $attributes, PDO::PARAM_INT);
-      $stmt->bindValue(':aid', $attribute_id, PDO::PARAM_INT);
-      $stmt->execute();
-    }
-  }
-
-  $skill = current($_POST['skill']);
-  $skill = $skill;
-  $skill_id = key($_POST['skill']);
-  if ($_POST['skill'][$skill_id] != NULL) { // ($_POST['optional'][$skill_id] != 1 || $_POST['skill'][$skill_id] != NULL) && $_POST['skill']!=""
-    $skillssql = "INSERT INTO {$_SESSION['table_prefix']}skills (character_id,value,skill_name_id) VALUES (:cid, :value, :sid)";
-    $stmt = $db->prepare($skillssql);
-    $stmt->bindValue(':cid', $characterid, PDO::PARAM_INT);
-    $stmt->bindValue(':value', $skill, PDO::PARAM_INT);
-    $stmt->bindValue(':sid', $skill_id, PDO::PARAM_INT);
-    $stmt->execute();
-  }
-  $skill = next($_POST['skill']);
-  $skill = $skill;
-  while ( $skill_id ) {
-    $skill_id = key($_POST['skill']);
-    if ($_POST['skill'][$skill_id] != NULL) { // ($_POST['optional'][$skill_id] != 1 || $_POST['skill'][$skill_id] != NULL) && $_POST['skill']!=""
-      $skillssql = "INSERT INTO {$_SESSION['table_prefix']}skills (character_id,value,skill_name_id) VALUES (:cid, :value, :sid)";
-      $stmt = $db->prepare($skillssql);
-      $stmt->bindValue(':cid', $characterid, PDO::PARAM_INT);
-      $stmt->bindValue(':value', $skill, PDO::PARAM_INT);
-      $stmt->bindValue(':sid', $skill_id, PDO::PARAM_INT);
-      $stmt->execute();
-    }
-    $skill = next($_POST['skill']);
-    $skill_id = key($_POST['skill']);
-  }
+  $characterController->saveSheet($characterid, $sheet);
 
   $specialty = $_POST['specialty'];
   $specialtysql = "INSERT INTO {$_SESSION['table_prefix']}specialty (character_id,specialty_name_id) VALUES (:cid, :specialty)";
@@ -593,7 +303,6 @@ if ($_GET['action'] == "update_character") {
   $stmt->bindValue(':cid', $characterid, PDO::PARAM_INT);
   $stmt->bindValue(':rankid', $rank, PDO::PARAM_INT);
   $stmt->execute();
+}
 
-  header("location:{$url_root}/index.php?url=characters/list.php");
-}
-}
+header("location:{$url_root}/index.php?url=characters/list.php");

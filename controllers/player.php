@@ -133,7 +133,7 @@ Class PlayerController {
     $player->setPlatoonId($data ['platoon_id']);
     $player->setLoginTime($data ['logintime']);
     $player->setLastLoginTime($data ['lastlogintime']);
-    if ($data['gm']) {
+    if ($data['gm'] && $data['gmactive']) {
       $player->setGm(TRUE);
     } else {
       $player->setGm(FALSE);

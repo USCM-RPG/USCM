@@ -55,9 +55,12 @@ $npcsql="SELECT c.id as cid,c.forname,c.lastname,DATE_FORMAT(c.enlisted,'%Y-%m-%
 
 <h1 class="heading heading-h1">
   Characters
-  <?php if ($_SESSION['level']>=2) { ?>
+  <?php if ($_SESSION['level']>=1) { ?>
     <span class="span">
-      <a href="index.php?url=characters/create_v3.php">Create character v3</a> <span class="tag tag-bf5">current version</span> <a href="index.php?url=characters/create_v2.php">Create character v2</a> <span class="tag">old version</span>
+      <a href="index.php?url=characters/create_v3.php">Create character v3</a> <span class="tag tag-bf5">current version</span>
+      <?php if ($_SESSION['level']>=2) { ?>
+        <a href="index.php?url=characters/create_v2.php">Create character v2</a> <span class="tag">old version</span>
+      <?php } ?>
     </span>
   <?php } ?>
 </h1>

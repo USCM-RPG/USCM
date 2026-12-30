@@ -178,7 +178,7 @@ class Player extends DbEntity {
   }
 
   public function isGm() {
-  if ($this->gm != NULL) {
+  if ($this->gm !== NULL) {
       return $this->gm;
     } else {
       return ($this->level == 2) ? (TRUE) : (FALSE);
