@@ -25,16 +25,6 @@ Class ExpertiseController {
     return $expertisearray;
   }
 
-  public function getAllExpertiseGroups() {
-	$expertisegroups = array();
-	$db = getDatabaseConnection();
-	$stmt = $db->query("SELECT id, expertise_group_name FROM expertise_groups ORDER BY id ASC");
-	while ( $group = $stmt->fetch(PDO::FETCH_ASSOC) ) {
-		$expertisegroups [$group ['id']] ['name'] = $group ['expertise_group_name'];
-	}
-    return $expertisegroups;
-  }
-
   public function getAllTerrain() {
 	$expertisearray = array();
 	$expertisesql = "SELECT en.id,expertise_name, expertise_group_id, value FROM expertise_names en

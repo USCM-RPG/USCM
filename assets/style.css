@@ -235,7 +235,8 @@ a:hover {
 label {
   cursor: pointer;
 }
-label:has(:disabled) {
+/* Read-only fields and already owned choices are not struck through */
+label:has([type="checkbox"]:disabled:not(:checked)) {
   text-decoration: line-through;
 }
 
@@ -271,6 +272,13 @@ legend {
 .form .form--inline input {
   cursor: pointer;
   width: 40px;
+}
+
+.xp-counter {
+  background-color: var(--uscm-color-background);
+  bottom: 0;
+  padding: 10px 0;
+  position: sticky;
 }
 
 .skill-category {
