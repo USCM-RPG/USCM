@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title><?php echo e($character->getSurname()); ?> - Character Sheet, USCM</title>
-<link rel="stylesheet" href="sheet.css">
+<link rel="stylesheet" href="sheet.css?v30122026">
 </head>
 <body>
 <div class="controls">

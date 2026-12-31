@@ -342,7 +342,7 @@ CREATE TABLE `uscm_characters` (
   `Enlisted` date NOT NULL DEFAULT '0000-00-00',
   `Age` tinyint(2) NOT NULL DEFAULT 0,
   `Gender` set('Male','Female') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
-  `UnusedXP` tinyint(2) DEFAULT 0,
+  `UnusedXP` smallint(6) DEFAULT 0,
   `AwarenessPoints` tinyint(4) NOT NULL DEFAULT 0,
   `CoolPoints` tinyint(2) DEFAULT 0,
   `ExhaustionPoints` tinyint(4) NOT NULL DEFAULT 0,
